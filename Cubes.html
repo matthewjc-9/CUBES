@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cube Spawner</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            width: 100%;
+            height: 100vh;
+            background-color: black;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+        
+        #canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .input-container {
+            position: absolute;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        #numberInput {
+            padding: 15px 20px;
+            font-size: 24px;
+            font-weight: bold;
+            border: 3px solid #999;
+            border-radius: 8px;
+            background-color: #2a2a2a;
+            color: #ffffff;
+            width: 220px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+        
+        #numberInput:focus {
+            outline: none;
+            border-color: #fff;
+            background-color: #333;
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.3);
+        }
+        
+        label {
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
+        #cubeCount {
+            color: #888;
+            font-size: 14px;
+            height: 20px;
+        }
+        
+        .loading-spinner {
+            position: fixed;
+            top: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 50px;
+            height: 50px;
+            border: 4px solid #333;
+            border-top: 4px solid #fff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            display: none;
+            z-index: 200;
+        }
+        
+        .loading-spinner.active {
+            display: block;
+        }
+        
+        @keyframes spin {
+            0% { transform: translateX(-50%) rotate(0deg); }
+            100% { transform: translateX(-50%) rotate(360deg); }
+        }
+        
+        .toggle-container {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 150;
+            display: flex;
+            gap: 30px;
+        }
+        
+        .toggle-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 28px;
+            background-color: #555;
+            border-radius: 14px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        .toggle-switch.active {
+            background-color: #4ade80;
+        }
+        
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            background-color: white;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: left 0.3s;
+        }
+        
+        .toggle-switch.active::after {
+            left: 24px;
+        }
+        
+        .toggle-label {
+            color: #ccc;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            white-space: nowrap;
+        }
+        
+        .movement-path-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        #movementPathSelect {
+            padding: 8px 12px;
+            font-size: 12px;
+            background-color: #2a2a2a;
+            color: #ccc;
+            border: 2px solid #555;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        #movementPathSelect:hover {
+            border-color: #888;
+            background-color: #333;
+        }
+        
+        #effectsSelect {
+            padding: 8px 12px;
+            font-size: 12px;
+            background-color: #2a2a2a;
+            color: #ccc;
+            border: 2px solid #555;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        #effectsSelect:hover {
+            border-color: #888;
+            background-color: #333;
+        }
+        
+        .movement-path-label {
+            color: #ccc;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .hide-ui-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 150;
+            padding: 10px 16px;
+            background-color: #2a2a2a;
+            color: #ccc;
+            border: 2px solid #555;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .hide-ui-btn:hover {
+            background-color: #333;
+            border-color: #888;
+            color: #fff;
+        }
+        
+        .toggle-container,
+        .toggle-group,
+        .movement-path-group,
+        .input-container {
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+        
+        .cube-cam-actions {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        .settings-button {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 1px solid #444;
+            background: #000;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 18px;
+            line-height: 1;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease, background 0.25s ease, transform 0.25s ease;
+        }
+        
+        .settings-button:hover {
+            background: #111;
+            transform: scale(1.05);
+        }
+        
+        .cube-cam-group {
+            position: relative;
+            transition: all 0.35s ease;
+        }
+        
+        body.cube-cam-active .cube-cam-group {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 160;
+            opacity: 1;
+            pointer-events: auto;
+            transform: none;
+        }
+        
+        .cube-cam-group .settings-button {
+            display: none;
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        body.cube-cam-active .cube-cam-group .settings-button {
+            display: flex;
+            opacity: 1;
+            pointer-events: auto;
+        }
+        
+        .ui-hidden .cube-cam-group,
+        .ui-hidden .input-container,
+        .ui-hidden .toggle-group:not(.cube-cam-group),
+        .ui-hidden .movement-path-group,
+        body.cube-cam-active .input-container,
+        body.cube-cam-active .toggle-group:not(.cube-cam-group),
+        body.cube-cam-active .movement-path-group {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(-15px);
+        }
+        
+        body.cube-cam-active.ui-hidden .cube-cam-group {
+            opacity: 1;
+            pointer-events: auto;
+            transform: none;
+        }
+        
+        body.cube-cam-active.ui-hidden .cube-cam-group .settings-button {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        
+        body.cube-cam-active.ui-hidden .settings-group.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+        }
+        
+        .pause-switch, .fps-display {
+            position: fixed;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 170;
+            background: rgba(25, 25, 25, 0.85);
+            color: #fff;
+            border: 2px solid #555;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 13px;
+            letter-spacing: 1px;
+            backdrop-filter: blur(6px);
+        }
+        
+        .pause-switch {
+            bottom: 20px;
+            display: none;
+            cursor: pointer;
+        }
+        
+        .pause-switch.active {
+            display: block;
+        }
+        
+        .fps-display {
+            top: 20px;
+            display: block;
+        }
+        
+        .settings-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            position: fixed;
+            top: 80px;
+            left: 20px;
+            padding: 12px;
+            background: rgba(20, 20, 20, 0.9);
+            border: 2px solid #444;
+            border-radius: 10px;
+            color: #ccc;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(-10px);
+            transition: opacity 0.35s ease, transform 0.35s ease;
+            z-index: 160;
+            min-width: 180px;
+        }
+        
+        .settings-group.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+        }
+        
+        .ui-hidden .settings-group {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(-15px);
+        }
+        
+        .settings-group label,
+        .settings-group span {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .settings-group select,
+        .settings-group input {
+            width: 100%;
+            padding: 8px 10px;
+            background: #1e1e1e;
+            color: #ddd;
+            border: 1px solid #555;
+            border-radius: 6px;
+        }
+        
+        .settings-button {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 1px solid #444;
+            background: #000;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 18px;
+            line-height: 1;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease, background 0.25s ease, transform 0.25s ease;
+        }
+        
+        .settings-button:hover {
+            background: #111;
+            transform: scale(1.05);
+        }
+        
+        body.cube-cam-active .cube-cam-group .settings-button {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        
+        .cube-cam-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .settings-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            position: fixed;
+            top: 80px;
+            left: 20px;
+            padding: 12px;
+            background: rgba(20, 20, 20, 0.95);
+            border: 2px solid #444;
+            border-radius: 10px;
+            color: #ccc;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(-10px);
+            transition: opacity 0.35s ease, transform 0.35s ease;
+            z-index: 160;
+            min-width: 180px;
+        }
+        
+        .settings-group.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+        }
+        
+        body.cube-cam-active .settings-group.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+        }
+        
+        .ui-hidden .settings-group {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(-15px);
+        }
+        
+        body.cube-cam-active.ui-hidden .cube-cam-group {
+            opacity: 1;
+            pointer-events: auto;
+            transform: none;
+        }
+        
+        body.cube-cam-active.ui-hidden .cube-cam-group .settings-button {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        
+        body.cube-cam-active.ui-hidden .settings-group.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+        }
+        
+        .settings-group label,
+        .settings-group span {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .settings-group select,
+        .settings-group input {
+            width: 100%;
+            padding: 8px 10px;
+            background: #1e1e1e;
+            color: #ddd;
+            border: 1px solid #555;
+            border-radius: 6px;
+        }
+        
+        .hide-ui-btn {
+            transition: all 0.3s, opacity 0.35s ease;
+        }
+        
+        body.cube-cam-active .hide-ui-btn {
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-spinner" id="loadingSpinner"></div>
+    
+    <button class="hide-ui-btn" id="hideUIBtn">Hide UI</button>
+    <div class="fps-display" id="fpsDisplay">FPS: 0</div>
+    <div class="pause-switch" id="pauseSwitch">Pause target switching</div>
+    
+    <div class="toggle-container">
+        <div class="toggle-group">
+            <div class="toggle-switch active" id="rotationToggle"></div>
+            <div class="toggle-label">Rotation</div>
+        </div>
+        <div class="toggle-group">
+            <div class="toggle-switch active" id="movementToggle"></div>
+            <div class="toggle-label">Movement</div>
+        </div>
+        <div class="toggle-group">
+            <div class="toggle-switch" id="colorToggle"></div>
+            <div class="toggle-label">Color Mode</div>
+        </div>
+        <div class="toggle-group cube-cam-group">
+            <div class="cube-cam-actions">
+                <div class="toggle-switch" id="cubeCamToggle"></div>
+                <button class="settings-button" id="settingsBtn" aria-label="Settings">⚙</button>
+            </div>
+            <div class="toggle-label">CubeCam</div>
+        </div>
+        <div class="movement-path-group">
+            <select id="movementPathSelect">
+                <option value="linear">Linear</option>
+                <option value="circular">Circular</option>
+                <option value="spiral">Spiral</option>
+                <option value="sine">Sine Wave</option>
+                <option value="random">Random</option>
+                <option value="explode">Explode</option>
+                <option value="tornado">Tornado</option>
+                <option value="helix">Helix</option>
+                <option value="galaxy">Galaxy</option>
+                <option value="bounce">Bounce</option>
+                <option value="pendulum">Pendulum</option>
+            </select>
+            <div class="movement-path-label">Path</div>
+        </div>
+        <div class="movement-path-group">
+            <select id="effectsSelect">
+                <option value="none">None</option>
+                <option value="trail">Trail</option>
+                <option value="glow">Glow</option>
+                <option value="shrink">Shrink</option>
+                <option value="pulse">Pulse</option>
+                <option value="rainbow">Rainbow</option>
+                <option value="rotate">Rotate</option>
+            </select>
+            <div class="movement-path-label">Effects</div>
+        </div>
+    </div>
+    <div class="settings-group" id="settingsPanel">
+        <label for="cameraModeSelect">Camera Mode</label>
+        <select id="cameraModeSelect">
+            <option value="chase">Chase</option>
+            <option value="orbit">Orbit</option>
+        </select>
+        <label>Auto Target Switching</label>
+        <div class="toggle-switch" id="autoTargetSwitchToggle"></div>
+        <span style="font-size:11px;color:#888;text-align:center;">Automatically switch follow target</span>
+    </div>
+    
+    <div class="input-container">
+        <label for="numberInput">Cubes to Spawn</label>
+        <input type="number" id="numberInput" placeholder="Enter number" value="10" min="0">
+        <div id="cubeCount"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Scene setup
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setClearColor(0x000000, 1);
+        document.body.appendChild(renderer.domElement);
+        
+        camera.position.z = 50;
+        
+        let cubes = [];
+        const cubeVelocities = []; // Store velocity for each cube
+        let rotationEnabled = true;
+        let movementEnabled = true;
+        let movementPath = 'linear';
+        let animationTime = 0;
+        let colorMode = false;
+        let effectsMode = 'none';
+        let cubeCamEnabled = false;
+        let followedCubeIndex = -1;
+        let settingsPanelOpen = false;
+        let cameraMode = 'chase';
+        let autoTargetSwitchEnabled = false;
+        let targetSwitchPaused = false;
+        let lastTargetSwitchTime = performance.now();
+        let targetSwitchInterval = 4000;
+        let lastFrameTime = performance.now();
+        const cubeStartPositions = []; // Store initial positions for explode effect
+        let explodeSpawnTime = 0; // Track when explode sequence started
+        
+        // Function to create a random shade of white/grey
+        function getRandomGreyscale() {
+            const shade = Math.random() * 0.7 + 0.3; // Between 0.3 and 1.0
+            return new THREE.Color(shade, shade, shade);
+        }
+        
+        // Function to create a random color
+        function getRandomColor() {
+            return new THREE.Color(Math.random(), Math.random(), Math.random());
+        }
+        
+        // Function to get the appropriate color based on mode
+        function getCubeColor() {
+            return colorMode ? getRandomColor() : getRandomGreyscale();
+        }
+        
+        // Function to get random position
+        function getRandomPosition() {
+            return {
+                x: (Math.random() - 0.5) * 100,
+                y: (Math.random() - 0.5) * 100,
+                z: (Math.random() - 0.5) * 100
+            };
+        }
+        
+        function pickRandomCube() {
+            if (cubes.length === 0) {
+                followedCubeIndex = -1;
+                return;
+            }
+            followedCubeIndex = Math.floor(Math.random() * cubes.length);
+        }
+        
+        // Function to clear all cubes
+        function clearCubes() {
+            cubes.forEach(cube => {
+                scene.remove(cube);
+                if (cube.trailLine) {
+                    scene.remove(cube.trailLine);
+                }
+            });
+            cubes = [];
+        }
+        
+        // Function to spawn cubes
+        function spawnCubes(count) {
+            clearCubes();
+            cubeVelocities.length = 0;
+            cubeStartPositions.length = 0;
+            explodeSpawnTime = performance.now() / 1000; // Record spawn time in seconds
+            
+            for (let i = 0; i < count; i++) {
+                const geometry = new THREE.BoxGeometry(2, 2, 2);
+                const cubeColor = getCubeColor();
+                const material = new THREE.MeshPhongMaterial({
+                    color: cubeColor,
+                    wireframe: false,
+                    emissive: 0x000000,
+                    transparent: true,
+                    opacity: 1
+                });
+                const cube = new THREE.Mesh(geometry, material);
+                cube.originalColor = cubeColor.clone();
+                cube.originalScale = {x: 1, y: 1, z: 1};
+                cube.trailPositions = [];
+                
+                // Create trail line
+                const lineGeometry = new THREE.BufferGeometry();
+                const lineMaterial = new THREE.LineBasicMaterial({color: 0x888888});
+                const trailLine = new THREE.Line(lineGeometry, lineMaterial);
+                cube.trailLine = trailLine;
+                scene.add(trailLine);
+                
+                const pos = getRandomPosition();
+                cube.position.set(pos.x, pos.y, pos.z);
+                
+                // Random rotation
+                cube.rotation.x = Math.random() * Math.PI;
+                cube.rotation.y = Math.random() * Math.PI;
+                cube.rotation.z = Math.random() * Math.PI;
+                
+                // Random velocity for movement
+                const velocity = {
+                    x: (Math.random() - 0.5) * 0.5,
+                    y: (Math.random() - 0.5) * 0.5,
+                    z: (Math.random() - 0.5) * 0.5,
+                    angle: Math.random() * Math.PI * 2,
+                    orbitalSpeed: 0.03,
+                    orbitalRadius: 20 + Math.random() * 20,
+                    phase: Math.random() * Math.PI * 2,
+                    randomVelX: (Math.random() - 0.5) * 0.3,
+                    randomVelY: (Math.random() - 0.5) * 0.3,
+                    randomVelZ: (Math.random() - 0.5) * 0.3
+                };
+                cubeVelocities.push(velocity);
+                
+                scene.add(cube);
+                cubes.push(cube);
+                cubeStartPositions.push({x: pos.x, y: pos.y, z: pos.z});
+                
+                // Update loading text in real-time
+                if (countDisplay) {
+                    countDisplay.textContent = `${i + 1}/${count} cubes loaded`;
+                }
+            }
+            if (cubeCamEnabled) {
+                pickRandomCube();
+            }
+        }
+        
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        
+        const pointLight = new THREE.PointLight(0xffffff, 0.8);
+        pointLight.position.set(50, 50, 50);
+        scene.add(pointLight);
+        
+        const pointLight2 = new THREE.PointLight(0xffffff, 0.4);
+        pointLight2.position.set(-50, -50, -50);
+        scene.add(pointLight2);
+        
+        // Input handling
+        const input = document.getElementById('numberInput');
+        const countDisplay = document.getElementById('cubeCount');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        
+        function handleInput() {
+            let num = parseInt(input.value) || 0;
+            num = Math.max(0, num);
+            
+            // Show loading spinner
+            if (num > 0) {
+                loadingSpinner.classList.add('active');
+                countDisplay.textContent = 'loading...';
+            }
+            
+            spawnCubes(num);
+            
+            // Hide loading spinner after a brief moment
+            setTimeout(() => {
+                loadingSpinner.classList.remove('active');
+            }, 300);
+        }
+        
+        input.addEventListener('input', handleInput);
+        input.addEventListener('change', handleInput);
+        
+        // Toggle handlers
+        const rotationToggle = document.getElementById('rotationToggle');
+        const movementToggle = document.getElementById('movementToggle');
+        const colorToggle = document.getElementById('colorToggle');
+        const cubeCamToggle = document.getElementById('cubeCamToggle');
+        const settingsBtn = document.getElementById('settingsBtn');
+        const cameraModeSelect = document.getElementById('cameraModeSelect');
+        const autoTargetSwitchToggle = document.getElementById('autoTargetSwitchToggle');
+        const movementPathSelect = document.getElementById('movementPathSelect');
+        const effectsSelect = document.getElementById('effectsSelect');
+        const hideUIBtn = document.getElementById('hideUIBtn');
+        const settingsPanel = document.getElementById('settingsPanel');
+        const pauseSwitch = document.getElementById('pauseSwitch');
+        const fpsDisplay = document.getElementById('fpsDisplay');
+        
+        rotationToggle.addEventListener('click', () => {
+            rotationEnabled = !rotationEnabled;
+            rotationToggle.classList.toggle('active');
+        });
+        
+        movementToggle.addEventListener('click', () => {
+            movementEnabled = !movementEnabled;
+            movementToggle.classList.toggle('active');
+        });
+        
+        colorToggle.addEventListener('click', () => {
+            colorMode = !colorMode;
+            colorToggle.classList.toggle('active');
+            // Update existing cubes with new colors
+            cubes.forEach(cube => {
+                cube.material.color = getCubeColor();
+                cube.originalColor = cube.material.color.clone();
+                cube.material.needsUpdate = true;
+            });
+        });
+        
+        cubeCamToggle.addEventListener('click', () => {
+            cubeCamEnabled = !cubeCamEnabled;
+            cubeCamToggle.classList.toggle('active');
+            document.body.classList.toggle('cube-cam-active', cubeCamEnabled);
+            if (cubeCamEnabled) {
+                pickRandomCube();
+                document.body.classList.add('ui-hidden');
+                hideUIBtn.textContent = 'Show UI';
+                if (autoTargetSwitchEnabled) {
+                    pauseSwitch.classList.add('active');
+                    pauseSwitch.textContent = 'Pause target switching';
+                }
+            } else {
+                document.body.classList.remove('cube-cam-active');
+                document.body.classList.remove('ui-hidden');
+                hideUIBtn.textContent = 'Hide UI';
+                pauseSwitch.classList.remove('active');
+                targetSwitchPaused = false;
+                camera.position.set(0, 0, 50);
+                camera.lookAt(0, 0, 0);
+            }
+        });
+        
+        settingsBtn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            settingsPanelOpen = !settingsPanelOpen;
+            settingsPanel.classList.toggle('active', settingsPanelOpen);
+        });
+
+        settingsPanel.addEventListener('click', (event) => {
+            event.stopPropagation();
+        });
+
+        document.addEventListener('click', () => {
+            if (settingsPanelOpen) {
+                settingsPanelOpen = false;
+                settingsPanel.classList.remove('active');
+            }
+        });
+        
+        cameraModeSelect.addEventListener('change', (e) => {
+            cameraMode = e.target.value;
+        });
+        
+        autoTargetSwitchToggle.addEventListener('click', () => {
+            autoTargetSwitchEnabled = !autoTargetSwitchEnabled;
+            autoTargetSwitchToggle.classList.toggle('active', autoTargetSwitchEnabled);
+            targetSwitchPaused = false;
+            if (cubeCamEnabled && autoTargetSwitchEnabled) {
+                pauseSwitch.classList.add('active');
+                pauseSwitch.textContent = 'Pause target switching';
+                lastTargetSwitchTime = performance.now();
+            } else {
+                pauseSwitch.classList.remove('active');
+            }
+        });
+        
+        pauseSwitch.addEventListener('click', () => {
+            targetSwitchPaused = !targetSwitchPaused;
+            pauseSwitch.textContent = targetSwitchPaused ? 'Resume target switching' : 'Pause target switching';
+        });
+        
+        movementPathSelect.addEventListener('change', (e) => {
+            movementPath = e.target.value;
+        });
+        
+        effectsSelect.addEventListener('change', (e) => {
+            effectsMode = e.target.value;
+            // Reset effects on all cubes
+            cubes.forEach(cube => {
+                cube.material.emissive.setHex(0x000000);
+                cube.material.emissiveIntensity = 0;
+                cube.material.opacity = 1;
+                cube.material.color.copy(cube.originalColor);
+                cube.scale.set(1, 1, 1);
+                cube.trailPositions.length = 0;
+                cube.trailLine.visible = false;
+            });
+        });
+        
+        hideUIBtn.addEventListener('click', () => {
+            const nowHidden = document.body.classList.toggle('ui-hidden');
+            if (!cubeCamEnabled) {
+                hideUIBtn.textContent = nowHidden ? 'Show UI' : 'Hide UI';
+            }
+        });
+        
+        // Spawn initial cubes
+        handleInput();
+        
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            const now = performance.now();
+            const delta = now - lastFrameTime;
+            lastFrameTime = now;
+            animationTime += 0.01;
+            fpsDisplay.textContent = `FPS: ${Math.round(1000 / Math.max(delta, 1))}`;
+
+            if (cubeCamEnabled && autoTargetSwitchEnabled && !targetSwitchPaused && now - lastTargetSwitchTime > targetSwitchInterval) {
+                pickRandomCube();
+                lastTargetSwitchTime = now;
+            }
+
+            if (cubeCamEnabled && autoTargetSwitchEnabled) {
+                pauseSwitch.classList.add('active');
+            } else {
+                pauseSwitch.classList.remove('active');
+                if (!autoTargetSwitchEnabled) targetSwitchPaused = false;
+            }
+            
+            // Gentle rotation and movement of all cubes
+            cubes.forEach((cube, index) => {
+                // Rotation
+                if (rotationEnabled) {
+                    cube.rotation.x += 0.003;
+                    cube.rotation.y += 0.005;
+                    cube.rotation.z += 0.002;
+                }
+                
+                // Movement
+                if (movementEnabled) {
+                    const vel = cubeVelocities[index];
+                    
+                    if (movementPath === 'linear') {
+                        // Linear movement with bounce
+                        cube.position.x += vel.x;
+                        cube.position.y += vel.y;
+                        cube.position.z += vel.z;
+                        
+                        if (Math.abs(cube.position.x) > 50) vel.x *= -1;
+                        if (Math.abs(cube.position.y) > 50) vel.y *= -1;
+                        if (Math.abs(cube.position.z) > 50) vel.z *= -1;
+                    } else if (movementPath === 'circular') {
+                        // Circular orbital movement
+                        vel.angle += vel.orbitalSpeed;
+                        cube.position.x = Math.cos(vel.angle) * vel.orbitalRadius;
+                        cube.position.y = Math.sin(vel.angle) * vel.orbitalRadius;
+                    } else if (movementPath === 'spiral') {
+                        // Spiral movement
+                        vel.angle += vel.orbitalSpeed;
+                        cube.position.x = Math.cos(vel.angle) * vel.orbitalRadius;
+                        cube.position.y = Math.sin(vel.angle) * vel.orbitalRadius;
+                        cube.position.z += 0.2;
+                        if (cube.position.z > 50) cube.position.z = -50;
+                    } else if (movementPath === 'sine') {
+                        // Sine wave movement
+                        vel.phase += 0.03;
+                        cube.position.x = Math.sin(vel.phase) * 30;
+                        cube.position.y = Math.cos(vel.phase * 0.5) * 30;
+                        cube.position.z = Math.sin(vel.phase * 0.7) * 30;
+                    } else if (movementPath === 'random') {
+                        // Random walk with smooth velocity changes
+                        vel.randomVelX += (Math.random() - 0.5) * 0.05;
+                        vel.randomVelY += (Math.random() - 0.5) * 0.05;
+                        vel.randomVelZ += (Math.random() - 0.5) * 0.05;
+                        
+                        vel.randomVelX = Math.max(-0.4, Math.min(0.4, vel.randomVelX));
+                        vel.randomVelY = Math.max(-0.4, Math.min(0.4, vel.randomVelY));
+                        vel.randomVelZ = Math.max(-0.4, Math.min(0.4, vel.randomVelZ));
+                        
+                        cube.position.x += vel.randomVelX;
+                        cube.position.y += vel.randomVelY;
+                        cube.position.z += vel.randomVelZ;
+                        
+                        if (Math.abs(cube.position.x) > 50) vel.randomVelX *= -1;
+                        if (Math.abs(cube.position.y) > 50) vel.randomVelY *= -1;
+                        if (Math.abs(cube.position.z) > 50) vel.randomVelZ *= -1;
+                    } else if (movementPath === 'explode') {
+                        // Explode timing: 0-1s to center, 1-2.5s explode (fast->slow), 2.5-4s return (fast->slow)
+                        const elapsedTime = (performance.now() / 1000) - explodeSpawnTime;
+                        const cycleTime = elapsedTime % 4; // 4 second cycle (no wait)
+                        
+                        if (cycleTime < 1) {
+                            // Phase 0: Move to center (0-1 seconds)
+                            cube.material.opacity = 1;
+                            cube.position.x += (0 - cube.position.x) * 0.15;
+                            cube.position.y += (0 - cube.position.y) * 0.15;
+                            cube.position.z += (0 - cube.position.z) * 0.15;
+                        } else if (cycleTime < 2.5) {
+                            // Phase 1: Explode to sphere (1-2.5 seconds) - fast then slow
+                            const progress = (cycleTime - 1) / 1.5; // 0 to 1
+                            // Easing out: fast at start, slow at end
+                            const easeProgress = 1 - Math.pow(1 - progress, 3);
+                            cube.material.opacity = 1;
+                            const startPos = cubeStartPositions[index];
+                            const distance = Math.sqrt(startPos.x * startPos.x + startPos.y * startPos.y + startPos.z * startPos.z);
+                            const direction = new THREE.Vector3(
+                                startPos.x / (distance || 1),
+                                startPos.y / (distance || 1),
+                                startPos.z / (distance || 1)
+                            );
+                            const sphereRadius = 70;
+                            cube.position.x = direction.x * sphereRadius * easeProgress;
+                            cube.position.y = direction.y * sphereRadius * easeProgress;
+                            cube.position.z = direction.z * sphereRadius * easeProgress;
+                        } else {
+                            // Phase 2: Return to center (2.5-4 seconds) - fast then slow with fade
+                            const returnProgress = (cycleTime - 2.5) / 1.5; // 0 to 1
+                            // Easing out: fast at start, slow at end
+                            const easeProgress = 1 - Math.pow(1 - returnProgress, 3);
+                            const fadeOpacity = Math.max(0, 1 - easeProgress);
+                            cube.material.opacity = fadeOpacity;
+                            // Smoothly return to center using eased movement
+                            cube.position.x += (0 - cube.position.x) * (0.15 + easeProgress * 0.1);
+                            cube.position.y += (0 - cube.position.y) * (0.15 + easeProgress * 0.1);
+                            cube.position.z += (0 - cube.position.z) * (0.15 + easeProgress * 0.1);
+                        }
+                    } else if (movementPath === 'tornado') {
+                        // Tornado movement - spiral around center with tornado motion
+                        vel.angle += vel.orbitalSpeed * 2;
+                        const height = Math.sin(animationTime * 0.03 + index * 0.1) * 30;
+                        const radius = 20 + Math.sin(animationTime * 0.02 + index * 0.2) * 10;
+                        cube.position.x = Math.cos(vel.angle) * radius;
+                        cube.position.y = height;
+                        cube.position.z = Math.sin(vel.angle) * radius;
+                    } else if (movementPath === 'helix') {
+                        // Helix movement
+                        vel.angle += vel.orbitalSpeed;
+                        const helixHeight = (animationTime % 4) * 25 - 50;
+                        const helixRadius = 25;
+                        cube.position.x = Math.cos(vel.angle) * helixRadius;
+                        cube.position.y = helixHeight;
+                        cube.position.z = Math.sin(vel.angle) * helixRadius;
+                    } else if (movementPath === 'galaxy') {
+                        // Galaxy movement - multiple orbits at different speeds
+                        vel.angle += vel.orbitalSpeed * 0.5;
+                        const orbitLayer = index % 3;
+                        const radius = (orbitLayer + 1) * 15;
+                        const speedMult = 1 / (orbitLayer + 1);
+                        cube.position.x = Math.cos(vel.angle * speedMult) * radius;
+                        cube.position.y = Math.sin(vel.angle * speedMult) * 10;
+                        cube.position.z = Math.sin(vel.angle * speedMult) * radius;
+                    } else if (movementPath === 'bounce') {
+                        // Bounce movement
+                        cube.position.x += vel.x;
+                        cube.position.y = Math.abs(Math.sin(animationTime * 0.05 + index * 0.3)) * 40 - 20;
+                        cube.position.z += vel.z;
+                        
+                        if (Math.abs(cube.position.x) > 50) vel.x *= -1;
+                        if (Math.abs(cube.position.z) > 50) vel.z *= -1;
+                    } else if (movementPath === 'pendulum') {
+                        // Pendulum movement
+                        const pendulumX = Math.sin(animationTime * 0.03 + index * 0.2) * 40;
+                        const pendulumY = Math.cos(animationTime * 0.04 + index * 0.2) * 40;
+                        cube.position.x = pendulumX;
+                        cube.position.y = pendulumY;
+                        cube.position.z = Math.sin(animationTime * 0.02 + index * 0.1) * 20;
+                    }
+                }
+                
+                // Apply effects
+                if (effectsMode === 'trail') {
+                    cube.trailPositions.push({x: cube.position.x, y: cube.position.y, z: cube.position.z});
+                    if (cube.trailPositions.length > 30) {
+                        cube.trailPositions.shift();
+                    }
+                    // Update trail line geometry
+                    if (cube.trailPositions.length > 1) {
+                        const points = cube.trailPositions.map(pos => new THREE.Vector3(pos.x, pos.y, pos.z));
+                        cube.trailLine.geometry.dispose();
+                        cube.trailLine.geometry = new THREE.BufferGeometry().setFromPoints(points);
+                        cube.trailLine.visible = true;
+                    }
+                } else if (effectsMode === 'glow') {
+                    cube.material.emissive.setHex(0x4488ff);
+                    cube.material.emissiveIntensity = 0.5 + Math.sin(animationTime * 0.05) * 0.3;
+                    cube.material.color.copy(cube.originalColor);
+                    cube.material.opacity = 1;
+                    cube.trailLine.visible = false;
+                } else if (effectsMode === 'shrink') {
+                    const shrinkFactor = 0.5 + Math.sin(animationTime * 0.03) * 0.5;
+                    cube.scale.set(shrinkFactor, shrinkFactor, shrinkFactor);
+                    cube.material.color.copy(cube.originalColor);
+                    cube.material.opacity = 1;
+                    cube.trailLine.visible = false;
+                } else if (effectsMode === 'pulse') {
+                    const pulseFactor = 1 + Math.sin(animationTime * 0.08) * 0.3;
+                    cube.scale.set(pulseFactor, pulseFactor, pulseFactor);
+                    cube.material.emissive.setHex(0xff6644);
+                    cube.material.emissiveIntensity = 0.4 + Math.sin(animationTime * 0.08) * 0.3;
+                    cube.material.color.copy(cube.originalColor);
+                    cube.material.opacity = 1;
+                    cube.trailLine.visible = false;
+                } else if (effectsMode === 'rainbow') {
+                    const hue = (animationTime * 0.1 + index * 0.05) % 1;
+                    const saturation = 1;
+                    const lightness = 0.5;
+                    const color = new THREE.Color().setHSL(hue, saturation, lightness);
+                    cube.material.color = color;
+                    cube.material.opacity = 1;
+                    cube.trailLine.visible = false;
+                } else if (effectsMode === 'rotate') {
+                    cube.rotation.x += 0.05;
+                    cube.rotation.y += 0.07;
+                    cube.rotation.z += 0.03;
+                    cube.material.emissive.setHex(0x44ff88);
+                    cube.material.emissiveIntensity = 0.3;
+                    cube.material.color.copy(cube.originalColor);
+                    cube.material.opacity = 1;
+                    cube.trailLine.visible = false;
+                } else {
+                    cube.material.emissive.setHex(0x000000);
+                    cube.material.emissiveIntensity = 0;
+                    cube.material.color.copy(cube.originalColor);
+                    cube.scale.set(1, 1, 1);
+                    // Only reset opacity if not in explosion return phase
+                    if (movementPath !== 'explode' || (performance.now() / 1000 - explodeSpawnTime) % 7.5 < 6.5) {
+                        cube.material.opacity = 1;
+                    }
+                    cube.trailLine.visible = false;
+                }
+            });
+            
+            if (cubeCamEnabled && cubes[followedCubeIndex]) {
+                const target = cubes[followedCubeIndex];
+                if (cameraMode === 'orbit') {
+                    const orbitRadius = 24;
+                    const orbitAngle = animationTime * 0.4;
+                    const desiredPosition = new THREE.Vector3(
+                        target.position.x + Math.cos(orbitAngle) * orbitRadius,
+                        target.position.y + 8,
+                        target.position.z + Math.sin(orbitAngle) * orbitRadius
+                    );
+                    camera.position.lerp(desiredPosition, 0.08);
+                    camera.lookAt(target.position);
+                } else {
+                    const desiredPosition = new THREE.Vector3(target.position.x, target.position.y + 6, target.position.z + 20);
+                    camera.position.lerp(desiredPosition, 0.08);
+                    camera.lookAt(target.position);
+                }
+            } else {
+                // Update camera position for tornado mode
+                if (movementPath === 'tornado') {
+                    camera.position.x = 0;
+                    camera.position.y = 0;
+                    camera.position.z = 1;
+                } else {
+                    camera.position.z = 50;
+                }
+            }
+            
+            renderer.render(scene, camera);
+        }
+        
+        animate();
+        
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
